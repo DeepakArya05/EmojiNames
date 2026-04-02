@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emoji Browser</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222f;
+      --border: #2e2e42;
+      --accent: #7c6af5;
+      --accent-hover: #9d8fff;
+      --text: #e8e8f0;
+      --text-muted: #888899;
+      --toast-bg: #2a2a3d;
+      --radius: 12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(15, 15, 19, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .logo {
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .logo span { color: var(--accent); }
+
+    .search-wrap {
+      flex: 1;
+      min-width: 160px;
+      max-width: 340px;
+      position: relative;
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    #search {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.9rem;
+      padding: 8px 12px 8px 34px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    #search:focus { border-color: var(--accent); }
+    #search::placeholder { color: var(--text-muted); }
+
+    .count-badge {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* ── Layout ── */
+    .layout {
+      display: flex;
+      min-height: calc(100vh - 57px);
+    }
+
+    /* ── Sidebar ── */
+    aside {
+      width: 200px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--border);
+      padding: 16px 10px;
+      position: sticky;
+      top: 57px;
+      height: calc(100vh - 57px);
+      overflow-y: auto;
+    }
+
+    aside::-webkit-scrollbar { width: 4px; }
+    aside::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    .sidebar-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 0 8px;
+      margin-bottom: 8px;
+    }
+
+    .cat-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: none;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 8px;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      text-align: left;
+      transition: background 0.12s, color 0.12s;
+      gap: 6px;
+    }
+
+    .cat-btn:hover { background: var(--surface2); color: var(--text); }
+    .cat-btn.active { background: var(--accent); color: #fff; }
+    .cat-btn.active .cat-count { color: rgba(255,255,255,0.7); }
+
+    .cat-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .cat-count {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 1px 7px;
+      flex-shrink: 0;
+    }
+
+    .cat-btn.active .cat-count { background: rgba(255,255,255,0.2); }
+
+    /* ── Main content ── */
+    main {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title .pill {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2px 10px;
+    }
+
+    .category-block { margin-bottom: 40px; }
+
+    /* ── Grid ── */
+    .emoji-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: 8px;
+    }
+
+    .emoji-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 6px 7px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.12s, border-color 0.12s, transform 0.1s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .emoji-item:hover {
+      background: var(--surface2);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .emoji-item:active { transform: translateY(0); }
+
+    .emoji-item img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .emoji-label {
+      font-size: 0.6rem;
+      color: var(--text-muted);
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+      line-height: 1.2;
+    }
+
+    /* copied flash */
+    .emoji-item.copied {
+      border-color: #4caf82;
+      background: rgba(76, 175, 130, 0.12);
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--toast-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.85rem;
+      color: var(--text);
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #toast .copied-text { color: var(--accent-hover); font-weight: 600; }
+
+    /* ── Empty state ── */
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty svg { margin-bottom: 16px; opacity: 0.4; }
+    .empty p { font-size: 1rem; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Emoji<span>Browser</span></div>
+  <div class="search-wrap">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <input id="search" type="text" placeholder="Search emojis…" autocomplete="off" />
+  </div>
+  <div class="count-badge" id="total-badge">Loading…</div>
+</header>
+
+<div class="layout">
+  <aside id="sidebar"></aside>
+  <main id="main"></main>
+</div>
+
+<div id="toast">Copied: <span class="copied-text" id="toast-text"></span></div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────────
+const EMOJI_BASE = 'Emoji';
+let currentCategory = 'All';
+const emojiData = {"Activities":["1st_place_medal_3d","2nd_place_medal_3d","3rd_place_medal_3d","admission_tickets_3d","american_football_3d","artist_palette_3d","badminton_3d","balloon_3d","baseball_3d","basketball_3d","bowling_3d","boxing_glove_3d","bullseye_3d","carp_streamer_3d","chess_pawn_3d","christmas_tree_3d","club_suit_3d","confetti_ball_3d","cricket_game_3d","crystal_ball_3d","curling_stone_3d","diamond_suit_3d","diving_mask_3d","field_hockey_3d","firecracker_3d","fireworks_3d","fishing_pole_3d","flag_in_hole_3d","flower_playing_cards_3d","flying_disc_3d","framed_picture_3d","game_die_3d","goal_net_3d","hamsa_3d","heart_suit_3d","ice_hockey_3d","ice_skate_3d","jack-o-lantern_3d","japanese_dolls_3d","joker_3d","joystick_3d","kite_3d","knot_3d","lacrosse_3d","magic_wand_3d","mahjong_red_dragon_3d","martial_arts_uniform_3d","military_medal_3d","mirror_ball_3d","moon_viewing_ceremony_3d","nazar_amulet_3d","nesting_dolls_3d","party_popper_3d","performing_arts_3d","pine_decoration_3d","ping_pong_3d","piñata_3d","pool_8_ball_3d","puzzle_piece_3d","red_envelope_3d","reminder_ribbon_3d","ribbon_3d","rugby_football_3d","running_shirt_3d","sewing_needle_3d","skis_3d","sled_3d","slot_machine_3d","soccer_ball_3d","softball_3d","spade_suit_3d","sparkler_3d","sparkles_3d","sports_medal_3d","tanabata_tree_3d","teddy_bear_3d","tennis_3d","thread_3d","ticket_3d","trophy_3d","video_game_3d","volleyball_3d","wind_chime_3d","wrapped_gift_3d","yarn_3d","yo-yo_3d"],"AnimalsAndNature":["ant_3d","baby_chick_3d","badger_3d","bat_3d","bear_3d","beaver_3d","beetle_3d","bird_3d","bison_3d","black_cat_3d","blackbird_3d","blossom_3d","blowfish_3d","boar_3d","bouquet_3d","bug_3d","butterfly_3d","cactus_3d","camel_3d","cat_3d","cat_face_3d","cherry_blossom_3d","chicken_3d","chipmunk_3d","cockroach_3d","coral_3d","cow_3d","cow_face_3d","cricket_3d","crocodile_3d","deciduous_tree_3d","deer_3d","dodo_3d","dog_3d","dog_face_3d","dolphin_3d","donkey_3d","dove_3d","dragon_3d","dragon_face_3d","duck_3d","eagle_3d","elephant_3d","empty_nest_3d","evergreen_tree_3d","ewe_3d","fallen_leaf_3d","feather_3d","fish_3d","flamingo_3d","fly_3d","four_leaf_clover_3d","fox_3d","frog_3d","front-facing_baby_chick_3d","giraffe_3d","goat_3d","goose_3d","gorilla_3d","guide_dog_3d","hamster_3d","hatching_chick_3d","hedgehog_3d","herb_3d","hibiscus_3d","hippopotamus_3d","honeybee_3d","horse_3d","horse_face_3d","hyacinth_3d","jellyfish_3d","kangaroo_3d","koala_3d","lady_beetle_3d","leaf_fluttering_in_wind_3d","leopard_3d","lion_3d","lizard_3d","llama_3d","lotus_3d","mammoth_3d","maple_leaf_3d","microbe_3d","monkey_3d","monkey_face_3d","moose_3d","mosquito_3d","mouse_3d","mouse_face_3d","nest_with_eggs_3d","octopus_3d","orangutan_3d","otter_3d","owl_3d","ox_3d","palm_tree_3d","panda_3d","parrot_3d","paw_prints_3d","peacock_3d","penguin_3d","phoenix_bird_3d","pig_3d","pig_face_3d","pig_nose_3d","polar_bear_3d","poodle_3d","potted_plant_3d","rabbit_3d","rabbit_face_3d","raccoon_3d","ram_3d","rat_3d","rhinoceros_3d","rooster_3d","rose_3d","rosette_3d","sauropod_3d","scorpion_3d","seal_3d","seedling_3d","service_dog_3d","shamrock_3d","shark_3d","sheaf_of_rice_3d","skunk_3d","sloth_3d","snail_3d","snake_3d","spider_3d","spider_web_3d","spiral_shell_3d","spouting_whale_3d","sunflower_3d","swan_3d","t-rex_3d","tiger_3d","tiger_face_3d","tropical_fish_3d","tulip_3d","turkey_3d","turtle_3d","two-hump_camel_3d","unicorn_3d","water_buffalo_3d","whale_3d","white_flower_3d","wilted_flower_3d","wing_3d","wolf_3d","worm_3d","zebra_3d"],"Flags":["black_flag_3d","chequered_flag_3d","crossed_flags_3d","pirate_flag_3d","rainbow_flag_3d","transgender_flag_3d","triangular_flag_3d","white_flag_3d"],"FoodAndDrink":["amphora_3d","avocado_3d","baby_bottle_3d","bacon_3d","bagel_3d","baguette_bread_3d","banana_3d","beans_3d","beer_mug_3d","bell_pepper_3d","bento_box_3d","beverage_box_3d","birthday_cake_3d","blueberries_3d","bottle_with_popping_cork_3d","bowl_with_spoon_3d","bread_3d","broccoli_3d","brown_mushroom_3d","bubble_tea_3d","burrito_3d","butter_3d","candy_3d","canned_food_3d","carrot_3d","cheese_wedge_3d","cherries_3d","chestnut_3d","chocolate_bar_3d","chopsticks_3d","clinking_beer_mugs_3d","clinking_glasses_3d","cocktail_glass_3d","coconut_3d","cooked_rice_3d","cookie_3d","cooking_3d","crab_3d","croissant_3d","cucumber_3d","cup_with_straw_3d","cupcake_3d","curry_rice_3d","custard_3d","cut_of_meat_3d","dango_3d","doughnut_3d","dumpling_3d","ear_of_corn_3d","egg_3d","eggplant_3d","falafel_3d","fish_cake_with_swirl_3d","flatbread_3d","fondue_3d","fork_and_knife_3d","fork_and_knife_with_plate_3d","fortune_cookie_3d","french_fries_3d","fried_shrimp_3d","garlic_3d","ginger_root_3d","glass_of_milk_3d","grapes_3d","green_apple_3d","green_salad_3d","hamburger_3d","honey_pot_3d","hot_beverage_3d","hot_dog_3d","hot_pepper_3d","ice_3d","ice_cream_3d","jar_3d","kitchen_knife_3d","kiwi_fruit_3d","leafy_green_3d","lemon_3d","lime_3d","lobster_3d","lollipop_3d","mango_3d","mate_3d","meat_on_bone_3d","melon_3d","moon_cake_3d","mushroom_3d","oden_3d","olive_3d","onion_3d","oyster_3d","pancakes_3d","pea_pod_3d","peach_3d","peanuts_3d","pear_3d","pie_3d","pineapple_3d","pizza_3d","popcorn_3d","pot_of_food_3d","potato_3d","poultry_leg_3d","pouring_liquid_3d","pretzel_3d","red_apple_3d","rice_ball_3d","rice_cracker_3d","roasted_sweet_potato_3d","sake_3d","salt_3d","sandwich_3d","shallow_pan_of_food_3d","shaved_ice_3d","shortcake_3d","shrimp_3d","soft_ice_cream_3d","spaghetti_3d","spoon_3d","squid_3d","steaming_bowl_3d","strawberry_3d","stuffed_flatbread_3d","sushi_3d","taco_3d","takeout_box_3d","tamale_3d","tangerine_3d","teacup_without_handle_3d","teapot_3d","tomato_3d","tropical_drink_3d","tumbler_glass_3d","waffle_3d","watermelon_3d","wine_glass_3d"],"Objects":["abacus_3d","accordion_3d","adhesive_bandage_3d","alembic_3d","axe_3d","backpack_3d","balance_scale_3d","ballet_shoes_3d","ballot_box_with_ballot_3d","banjo_3d","bar_chart_3d","basket_3d","bathtub_3d","battery_3d","bed_3d","bell_3d","bell_with_slash_3d","bikini_3d","billed_cap_3d","black_nib_3d","blue_book_3d","bookmark_3d","bookmark_tabs_3d","books_3d","boomerang_3d","bow_and_arrow_3d","briefcase_3d","briefs_3d","broken_chain_3d","broom_3d","bubbles_3d","bucket_3d","calendar_3d","camera_3d","camera_with_flash_3d","candle_3d","card_file_box_3d","card_index_3d","card_index_dividers_3d","carpentry_saw_3d","chains_3d","chair_3d","chart_decreasing_3d","chart_increasing_3d","chart_increasing_with_yen_3d","cigarette_3d","clamp_3d","clapper_board_3d","clipboard_3d","closed_book_3d","closed_mailbox_with_lowered_flag_3d","closed_mailbox_with_raised_flag_3d","clutch_bag_3d","coat_3d","coffin_3d","coin_3d","computer_disk_3d","computer_mouse_3d","control_knobs_3d","couch_and_lamp_3d","crayon_3d","credit_card_3d","crossed_swords_3d","crown_3d","crutch_3d","dagger_3d","desktop_computer_3d","diya_lamp_3d","dna_3d","dollar_banknote_3d","door_3d","dress_3d","drop_of_blood_3d","drum_3d","dvd_3d","e-mail_3d","electric_plug_3d","elevator_3d","envelope_3d","envelope_with_arrow_3d","euro_banknote_3d","fax_machine_3d","file_cabinet_3d","file_folder_3d","film_frames_3d","film_projector_3d","fire_extinguisher_3d","flashlight_3d","flat_shoe_3d","floppy_disk_3d","flute_3d","folding_hand_fan_3d","fountain_pen_3d","funeral_urn_3d","gear_3d","gem_stone_3d","glasses_3d","gloves_3d","goggles_3d","graduation_cap_3d","green_book_3d","guitar_3d","hair_pick_3d","hammer_3d","hammer_and_pick_3d","hammer_and_wrench_3d","handbag_3d","headphone_3d","headstone_3d","high-heeled_shoe_3d","hiking_boot_3d","hook_3d","identification_card_3d","inbox_tray_3d","incoming_envelope_3d","jeans_3d","key_3d","keyboard_3d","kimono_3d","lab_coat_3d","label_3d","ladder_3d","laptop_3d","ledger_3d","level_slider_3d","light_bulb_3d","link_3d","linked_paperclips_3d","lipstick_3d","locked_3d","locked_with_key_3d","locked_with_pen_3d","long_drum_3d","lotion_bottle_3d","loudspeaker_3d","low_battery_3d","magnet_3d","magnifying_glass_tilted_left_3d","magnifying_glass_tilted_right_3d","mans_shoe_3d","maracas_3d","megaphone_3d","memo_3d","microphone_3d","microscope_3d","military_helmet_3d","mirror_3d","moai_3d","mobile_phone_3d","mobile_phone_with_arrow_3d","money_bag_3d","money_with_wings_3d","mouse_trap_3d","movie_camera_3d","musical_keyboard_3d","musical_note_3d","musical_notes_3d","musical_score_3d","muted_speaker_3d","necktie_3d","newspaper_3d","notebook_3d","notebook_with_decorative_cover_3d","nut_and_bolt_3d","old_key_3d","one-piece_swimsuit_3d","open_book_3d","open_file_folder_3d","open_mailbox_with_lowered_flag_3d","open_mailbox_with_raised_flag_3d","optical_disk_3d","orange_book_3d","outbox_tray_3d","package_3d","page_facing_up_3d","page_with_curl_3d","pager_3d","paintbrush_3d","paperclip_3d","pen_3d","pencil_3d","petri_dish_3d","pick_3d","pill_3d","placard_3d","plunger_3d","postal_horn_3d","postbox_3d","pound_banknote_3d","prayer_beads_3d","printer_3d","purse_3d","pushpin_3d","radio_3d","razor_3d","receipt_3d","red_paper_lantern_3d","rescue_workers_helmet_3d","ring_3d","roll_of_paper_3d","rolled-up_newspaper_3d","round_pushpin_3d","running_shoe_3d","safety_pin_3d","safety_vest_3d","sari_3d","satellite_antenna_3d","saxophone_3d","scarf_3d","scissors_3d","screwdriver_3d","scroll_3d","shield_3d","shopping_bags_3d","shopping_cart_3d","shorts_3d","shower_3d","soap_3d","socks_3d","speaker_high_volume_3d","speaker_low_volume_3d","speaker_medium_volume_3d","spiral_calendar_3d","spiral_notepad_3d","sponge_3d","stethoscope_3d","straight_ruler_3d","studio_microphone_3d","sunglasses_3d","syringe_3d","t-shirt_3d","tear-off_calendar_3d","telephone_3d","telephone_receiver_3d","telescope_3d","television_3d","test_tube_3d","thong_sandal_3d","toilet_3d","toolbox_3d","toothbrush_3d","top_hat_3d","trackball_3d","triangular_ruler_3d","trumpet_3d","unlocked_3d","video_camera_3d","videocassette_3d","violin_3d","wastebasket_3d","water_pistol_3d","white_cane_3d","window_3d","womans_boot_3d","womans_clothes_3d","womans_hat_3d","womans_sandal_3d","wrench_3d","x-ray_3d","yen_banknote_3d"],"PeopleAndBody":["anatomical_heart_3d","artist_3d_default","astronaut_3d_default","baby_3d_default","baby_angel_3d_default","backhand_index_pointing_down_3d_default","backhand_index_pointing_left_3d_default","backhand_index_pointing_right_3d_default","backhand_index_pointing_up_3d_default","biting_lip_3d","bone_3d","boy_3d_default","brain_3d","breast_feeding_3d_default","bust_in_silhouette_3d","busts_in_silhouette_3d","call_me_hand_3d_default","child_3d_default","clapping_hands_3d_default","construction_worker_3d_default","cook_3d_default","crossed_fingers_3d_default","detective_3d_default","ear_3d_default","ear_with_hearing_aid_3d_default","eye_3d","eyes_3d","factory_worker_3d_default","farmer_3d_default","firefighter_3d_default","flexed_biceps_3d_default","folded_hands_3d_default","foot_3d_default","footprints_3d","girl_3d_default","guard_3d_default","hand_with_fingers_splayed_3d_default","hand_with_index_finger_and_thumb_crossed_3d_default","handshake_3d","health_worker_3d_default","heart_hands_3d_default","horse_racing_3d_default","index_pointing_at_the_viewer_3d_default","index_pointing_up_3d_default","judge_3d_default","left-facing_fist_3d_default","leftwards_hand_3d_default","leftwards_pushing_hand_3d_default","leg_3d_default","love-you_gesture_3d_default","lungs_3d","man_3d_default","man_artist_3d_default","man_astronaut_3d_default","man_bald_3d_default","man_beard_3d_default","man_biking_3d_default","man_blonde_hair_3d_default","man_bouncing_ball_3d_default","man_bowing_3d_default","man_cartwheeling_3d_default","man_climbing_3d_default","man_construction_worker_3d_default","man_cook_3d_default","man_curly_hair_3d_default","man_dancing_3d_default","man_deaf_3d_default","man_detective_3d_default","man_elf_3d_default","man_facepalming_3d_default","man_factory_worker_3d_default","man_fairy_3d_default","man_farmer_3d_default","man_feeding_baby_3d_default","man_firefighter_3d_default","man_frowning_3d_default","man_genie_3d","man_gesturing_no_3d_default","man_gesturing_ok_3d_default","man_getting_haircut_3d_default","man_getting_massage_3d_default","man_golfing_3d_default","man_guard_3d_default","man_health_worker_3d_default","man_in_lotus_position_3d_default","man_in_manual_wheelchair_3d_default","man_in_manual_wheelchair_facing_right_3d_default","man_in_motorized_wheelchair_3d_default","man_in_motorized_wheelchair_facing_right_3d_default","man_in_steamy_room_3d_default","man_in_tuxedo_3d_default","man_judge_3d_default","man_juggling_3d_default","man_kneeling_3d_default","man_kneeling_facing_right_3d_default","man_lifting_weights_3d_default","man_mage_3d_default","man_mechanic_3d_default","man_merpeople_3d_default","man_mountain_biking_3d_default","man_office_worker_3d_default","man_pilot_3d_default","man_playing_handball_3d_default","man_playing_water_polo_3d_default","man_police_officer_3d_default","man_pouting_3d_default","man_raising_hand_3d_default","man_red_hair_3d_default","man_rowing_boat_3d_default","man_running_3d_default","man_running_facing_right_3d_default","man_scientist_3d_default","man_shrugging_3d_default","man_singer_3d_default","man_standing_3d_default","man_student_3d_default","man_superhero_3d_default","man_supervillain_3d_default","man_surfing_3d_default","man_swimming_3d_default","man_teacher_3d_default","man_technologist_3d_default","man_tipping_hand_3d_default","man_vampire_3d_default","man_walking_3d_default","man_walking_facing_right_3d_default","man_wearing_turban_3d_default","man_white_hair_3d_default","man_with_bunny_ears_3d","man_with_veil_3d_default","man_with_white_cane_3d_default","man_with_white_cane_facing_right_3d_default","man_wrestling_3d","man_zombie_3d","mechanic_3d_default","mechanical_arm_3d","mechanical_leg_3d","middle_finger_3d_default","mouth_3d","mrs_claus_3d_default","mx_claus_3d_default","nail_polish_3d_default","ninja_3d_default","nose_3d_default","office_worker_3d_default","ok_hand_3d_default","old_man_3d_default","old_woman_3d_default","older_person_3d_default","oncoming_fist_3d_default","open_hands_3d_default","palm_down_hand_3d_default","palm_up_hand_3d_default","palms_up_together_3d_default","people_hugging_3d","person_3d_default","person_bald_3d_default","person_beard_3d_default","person_biking_3d_default","person_blonde_hair_3d_default","person_bouncing_ball_3d_default","person_bowing_3d_default","person_cartwheeling_3d_default","person_climbing_3d_default","person_curly_hair_3d_default","person_deaf_3d_default","person_elf_3d_default","person_facepalming_3d_default","person_fairy_3d_default","person_feeding_baby_3d_default","person_fencing_3d","person_frowning_3d_default","person_genie_3d","person_gesturing_no_3d_default","person_gesturing_ok_3d_default","person_getting_haircut_3d_default","person_getting_massage_3d_default","person_golfing_3d_default","person_in_bed_3d_default","person_in_lotus_position_3d_default","person_in_manual_wheelchair_3d_default","person_in_manual_wheelchair_facing_right_3d_default","person_in_motorized_wheelchair_3d_default","person_in_motorized_wheelchair_facing_right_3d_default","person_in_steamy_room_3d_default","person_in_suit_levitating_3d_default","person_in_tuxedo_3d_default","person_juggling_3d_default","person_kneeling_3d_default","person_kneeling_facing_right_3d_default","person_lifting_weights_3d_default","person_mage_3d_default","person_merpeople_3d_default","person_mountain_biking_3d_default","person_playing_handball_3d_default","person_playing_water_polo_3d_default","person_pouting_3d_default","person_raising_hand_3d_default","person_red_hair_3d_default","person_rowing_boat_3d_default","person_running_3d_default","person_running_facing_right_3d_default","person_shrugging_3d_default","person_standing_3d_default","person_superhero_3d_default","person_supervillain_3d_default","person_surfing_3d_default","person_swimming_3d_default","person_taking_bath_3d_default","person_tipping_hand_3d_default","person_vampire_3d_default","person_walking_3d_default","person_walking_facing_right_3d_default","person_wearing_turban_3d_default","person_white_hair_3d_default","person_with_bunny_ears_3d","person_with_crown_3d_default","person_with_skullcap_3d_default","person_with_veil_3d_default","person_with_white_cane_3d_default","person_with_white_cane_facing_right_3d_default","person_wrestling_3d","person_zombie_3d","pilot_3d_default","pinched_fingers_3d_default","pinching_hand_3d_default","police_officer_3d_default","pregnant_man_3d_default","pregnant_person_3d_default","pregnant_woman_3d_default","prince_3d_default","princess_3d_default","raised_back_of_hand_3d_default","raised_fist_3d_default","raised_hand_3d_default","raising_hands_3d_default","right-facing_fist_3d_default","rightwards_hand_3d_default","rightwards_pushing_hand_3d_default","santa_claus_3d_default","scientist_3d_default","selfie_3d_default","sign_of_the_horns_3d_default","singer_3d_default","skier_3d","snowboarder_3d_default","speaking_head_3d","student_3d_default","teacher_3d_default","technologist_3d_default","thumbs_down_3d_default","thumbs_up_3d_default","tongue_3d","tooth_3d","troll_3d","victory_hand_3d_default","vulcan_salute_3d_default","waving_hand_3d_default","woman_3d_default","woman_artist_3d_default","woman_astronaut_3d_default","woman_bald_3d_default","woman_beard_3d_default","woman_biking_3d_default","woman_blonde_hair_3d_default","woman_bouncing_ball_3d_default","woman_bowing_3d_default","woman_cartwheeling_3d_default","woman_climbing_3d_default","woman_construction_worker_3d_default","woman_cook_3d_default","woman_curly_hair_3d_default","woman_dancing_3d_default","woman_deaf_3d_default","woman_detective_3d_default","woman_elf_3d_default","woman_facepalming_3d_default","woman_factory_worker_3d_default","woman_fairy_3d_default","woman_farmer_3d_default","woman_feeding_baby_3d_default","woman_firefighter_3d_default","woman_frowning_3d_default","woman_genie_3d","woman_gesturing_no_3d_default","woman_gesturing_ok_3d_default","woman_getting_haircut_3d_default","woman_getting_massage_3d_default","woman_golfing_3d_default","woman_guard_3d_default","woman_health_worker_3d_default","woman_in_lotus_position_3d_default","woman_in_manual_wheelchair_3d_default","woman_in_manual_wheelchair_facing_right_3d_default","woman_in_motorized_wheelchair_3d_default","woman_in_motorized_wheelchair_facing_right_3d_default","woman_in_steamy_room_3d_default","woman_in_tuxedo_3d_default","woman_judge_3d_default","woman_juggling_3d_default","woman_kneeling_3d_default","woman_kneeling_facing_right_3d_default","woman_lifting_weights_3d_default","woman_mage_3d_default","woman_mechanic_3d_default","woman_merpeople_3d_default","woman_mountain_biking_3d_default","woman_office_worker_3d_default","woman_pilot_3d_default","woman_playing_handball_3d_default","woman_playing_water_polo_3d_default","woman_police_officer_3d_default","woman_pouting_3d_default","woman_raising_hand_3d_default","woman_red_hair_3d_default","woman_rowing_boat_3d_default","woman_running_3d_default","woman_running_facing_right_3d_default","woman_scientist_3d_default","woman_shrugging_3d_default","woman_singer_3d_default","woman_standing_3d_default","woman_student_3d_default","woman_superhero_3d_default","woman_supervillain_3d_default","woman_surfing_3d_default","woman_swimming_3d_default","woman_teacher_3d_default","woman_technologist_3d_default","woman_tipping_hand_3d_default","woman_vampire_3d_default","woman_walking_3d_default","woman_walking_facing_right_3d_default","woman_wearing_turban_3d_default","woman_white_hair_3d_default","woman_with_bunny_ears_3d","woman_with_headscarf_3d_default","woman_with_veil_3d_default","woman_with_white_cane_3d_default","woman_with_white_cane_facing_right_3d_default","woman_wrestling_3d","woman_zombie_3d","writing_hand_3d_default"],"SmileysAndEmotions":["alien_3d","alien_monster_3d","anger_symbol_3d","angry_face_3d","angry_face_with_horns_3d","anguished_face_3d","anxious_face_with_sweat_3d","astonished_face_3d","beaming_face_with_smiling_eyes_3d","beating_heart_3d","black_heart_3d","blue_heart_3d","bomb_3d","broken_heart_3d","brown_heart_3d","cat_with_tears_of_joy_3d","cat_with_wry_smile_3d","clown_face_3d","cold_face_3d","collision_3d","confounded_face_3d","confused_face_3d","cowboy_hat_face_3d","crying_cat_3d","crying_face_3d","dashing_away_3d","disappointed_face_3d","disguised_face_3d","dizzy_3d","dotted_line_face_3d","downcast_face_with_sweat_3d","drooling_face_3d","exploding_head_3d","expressionless_face_3d","eye_in_speech_bubble_3d","face_blowing_a_kiss_3d","face_exhaling_3d","face_holding_back_tears_3d","face_in_clouds_3d","face_savoring_food_3d","face_screaming_in_fear_3d","face_vomiting_3d","face_with_diagonal_mouth_3d","face_with_hand_over_mouth_3d","face_with_head-bandage_3d","face_with_medical_mask_3d","face_with_monocle_3d","face_with_open_eyes_and_hand_over_mouth_3d","face_with_open_mouth_3d","face_with_peeking_eye_3d","face_with_raised_eyebrow_3d","face_with_rolling_eyes_3d","face_with_spiral_eyes_3d","face_with_steam_from_nose_3d","face_with_symbols_on_mouth_3d","face_with_tears_of_joy_3d","face_with_thermometer_3d","face_with_tongue_3d","face_without_mouth_3d","fearful_face_3d","flushed_face_3d","frowning_face_3d","frowning_face_with_open_mouth_3d","ghost_3d","goblin_3d","green_heart_3d","grey_heart_3d","grimacing_face_3d","grinning_cat_3d","grinning_cat_with_smiling_eyes_3d","grinning_face_3d","grinning_face_with_big_eyes_3d","grinning_face_with_smiling_eyes_3d","grinning_face_with_sweat_3d","grinning_squinting_face_3d","growing_heart_3d","head_shaking_horizontally_3d","head_shaking_vertically_3d","hear-no-evil_monkey_3d","heart_decoration_3d","heart_exclamation_3d","heart_on_fire_3d","heart_with_arrow_3d","heart_with_ribbon_3d","hole_3d","hot_face_3d","hugging_face_3d","hundred_points_3d","hushed_face_3d","kiss_mark_3d","kissing_cat_3d","kissing_face_3d","kissing_face_with_closed_eyes_3d","kissing_face_with_smiling_eyes_3d","knocked-out_face_3d","left_speech_bubble_3d","light_blue_heart_3d","loudly_crying_face_3d","love_letter_3d","lying_face_3d","melting_face_3d","mending_heart_3d","money-mouth_face_3d","nauseated_face_3d","nerd_face_3d","neutral_face_3d","ogre_3d","orange_heart_3d","partying_face_3d","pensive_face_3d","persevering_face_3d","pile_of_poo_3d","pink_heart_3d","pleading_face_3d","pouting_cat_3d","pouting_face_3d","purple_heart_3d","red_heart_3d","relieved_face_3d","revolving_hearts_3d","right_anger_bubble_3d","robot_3d","rolling_on_the_floor_laughing_3d","sad_but_relieved_face_3d","saluting_face_3d","see-no-evil_monkey_3d","shaking_face_3d","shushing_face_3d","skull_3d","skull_and_crossbones_3d","sleeping_face_3d","sleepy_face_3d","slightly_frowning_face_3d","slightly_smiling_face_3d","smiling_cat_with_heart-eyes_3d","smiling_face_3d","smiling_face_with_halo_3d","smiling_face_with_heart-eyes_3d","smiling_face_with_hearts_3d","smiling_face_with_horns_3d","smiling_face_with_smiling_eyes_3d","smiling_face_with_sunglasses_3d","smiling_face_with_tear_3d","smirking_face_3d","sneezing_face_3d","sparkling_heart_3d","speak-no-evil_monkey_3d","speech_balloon_3d","squinting_face_with_tongue_3d","star-struck_3d","sweat_droplets_3d","thinking_face_3d","thought_balloon_3d","tired_face_3d","two_hearts_3d","unamused_face_3d","upside-down_face_3d","weary_cat_3d","weary_face_3d","white_heart_3d","winking_face_3d","winking_face_with_tongue_3d","woozy_face_3d","worried_face_3d","yawning_face_3d","yellow_heart_3d","zany_face_3d","zipper-mouth_face_3d","zzz_3d"],"Symbols":["a_button_blood_type_3d","ab_button_blood_type_3d","antenna_bars_3d","aquarius_3d","aries_3d","atm_sign_3d","atom_symbol_3d","b_button_blood_type_3d","baby_symbol_3d","back_arrow_3d","baggage_claim_3d","biohazard_3d","black_circle_3d","black_large_square_3d","black_medium-small_square_3d","black_medium_square_3d","black_small_square_3d","black_square_button_3d","blue_circle_3d","blue_square_3d","bright_button_3d","brown_circle_3d","brown_square_3d","cancer_3d","capricorn_3d","check_box_with_check_3d","check_mark_3d","check_mark_button_3d","children_crossing_3d","cinema_3d","circled_m_3d","cl_button_3d","clockwise_vertical_arrows_3d","cool_button_3d","copyright_3d","counterclockwise_arrows_button_3d","cross_mark_3d","cross_mark_button_3d","curly_loop_3d","currency_exchange_3d","customs_3d","diamond_with_a_dot_3d","dim_button_3d","divide_3d","dotted_six-pointed_star_3d","double_curly_loop_3d","double_exclamation_mark_3d","down-left_arrow_3d","down-right_arrow_3d","down_arrow_3d","downwards_button_3d","eight-pointed_star_3d","eight-spoked_asterisk_3d","eject_button_3d","end_arrow_3d","exclamation_question_mark_3d","fast-forward_button_3d","fast_down_button_3d","fast_reverse_button_3d","fast_up_button_3d","female_sign_3d","fleur-de-lis_3d","free_button_3d","gemini_3d","green_circle_3d","green_square_3d","heavy_dollar_sign_3d","heavy_equals_sign_3d","hollow_red_circle_3d","id_button_3d","infinity_3d","information_3d","input_latin_letters_3d","input_latin_lowercase_3d","input_latin_uppercase_3d","input_numbers_3d","input_symbols_3d","japanese_acceptable_button_3d","japanese_application_button_3d","japanese_bargain_button_3d","japanese_congratulations_button_3d","japanese_discount_button_3d","japanese_free_of_charge_button_3d","japanese_here_button_3d","japanese_monthly_amount_button_3d","japanese_no_vacancy_button_3d","japanese_not_free_of_charge_button_3d","japanese_open_for_business_button_3d","japanese_passing_grade_button_3d","japanese_prohibited_button_3d","japanese_reserved_button_3d","japanese_secret_button_3d","japanese_service_charge_button_3d","japanese_symbol_for_beginner_3d","japanese_vacancy_button_3d","keycap_0_3d","keycap_10_3d","keycap_1_3d","keycap_2_3d","keycap_3_3d","keycap_4_3d","keycap_5_3d","keycap_6_3d","keycap_7_3d","keycap_8_3d","keycap_9_3d","keycap_asterisk_3d","keycap_hashtag_3d","khanda_3d","large_blue_diamond_3d","large_orange_diamond_3d","last_track_button_3d","latin_cross_3d","left-right_arrow_3d","left_arrow_3d","left_arrow_curving_right_3d","left_luggage_3d","leo_3d","libra_3d","litter_in_bin_sign_3d","male_sign_3d","medical_symbol_3d","menorah_3d","mens_room_3d","minus_3d","mobile_phone_off_3d","multiply_3d","name_badge_3d","new_button_3d","next_track_button_3d","ng_button_3d","no_bicycles_3d","no_entry_3d","no_littering_3d","no_mobile_phones_3d","no_one_under_eighteen_3d","no_pedestrians_3d","no_smoking_3d","non-potable_water_3d","o_button_(blood_type)_3d","ok_button_3d","om_3d","on!_arrow_3d","ophiuchus_3d","orange_circle_3d","orange_square_3d","orthodox_cross_3d","p_button_3d","part_alternation_mark_3d","passport_control_3d","pause_button_3d","peace_symbol_3d","pisces_3d","place_of_worship_3d","play_button_3d","play_or_pause_button_3d","plus_3d","potable_water_3d","prohibited_3d","purple_circle_3d","purple_square_3d","radio_button_3d","radioactive_3d","record_button_3d","recycling_symbol_3d","red_circle_3d","red_exclamation_mark_3d","red_question_mark_3d","red_square_3d","red_triangle_3d","red_triangle_pointed_down_3d","registered_3d","repeat_button_3d","repeat_single_button_3d","restroom_3d","reverse_button_3d","right_arrow_3d","right_arrow_curving_down_3d","right_arrow_curving_left_3d","right_arrow_curving_up_3d","sagittarius_3d","scorpio_3d","shuffle_tracks_button_3d","small_blue_diamond_3d","small_orange_diamond_3d","soon_arrow_3d","sos_button_3d","sparkle_3d","star_and_crescent_3d","star_of_david_3d","stop_button_3d","taurus_3d","top_arrow_3d","trade_mark_3d","transgender_symbol_3d","trident_emblem_3d","up!_button_3d","up-down_arrow_3d","up-left_arrow_3d","up-right_arrow_3d","up_arrow_3d","upwards_button_3d","vibration_mode_3d","virgo_3d","vs_button_3d","warning_3d","water_closet_3d","wavy_dash_3d","wheel_of_dharma_3d","wheelchair_symbol_3d","white_circle_3d","white_exclamation_mark_3d","white_large_square_3d","white_medium-small_square_3d","white_medium_square_3d","white_question_mark_3d","white_small_square_3d","white_square_button_3d","wireless_3d","womens_room_3d","yellow_circle_3d","yellow_square_3d","yin_yang_3d"],"TravelAndPlaces":["aerial_tramway_3d","airplane_3d","airplane_arrival_3d","airplane_departure_3d","alarm_clock_3d","ambulance_3d","anchor_3d","articulated_lorry_3d","auto_rickshaw_3d","automobile_3d","bank_3d","barber_pole_3d","beach_with_umbrella_3d","bellhop_bell_3d","bicycle_3d","brick_3d","bridge_at_night_3d","building_construction_3d","bullet_train_3d","bus_3d","bus_stop_3d","camping_3d","canoe_3d","carousel_horse_3d","castle_3d","church_3d","circus_tent_3d","cityscape_3d","cityscape_at_dusk_3d","classical_building_3d","closed_umbrella_3d","cloud_3d","cloud_with_lightning_3d","cloud_with_lightning_and_rain_3d","cloud_with_rain_3d","cloud_with_snow_3d","comet_3d","compass_3d","construction_3d","convenience_store_3d","crescent_moon_3d","cyclone_3d","delivery_truck_3d","department_store_3d","derelict_house_3d","desert_3d","desert_island_3d","droplet_3d","eight-thirty_3d","eight_oclock_3d","eleven-thirty_3d","eleven_oclock_3d","factory_3d","ferris_wheel_3d","ferry_3d","fire_3d","fire_engine_3d","first_quarter_moon_3d","first_quarter_moon_face_3d","five-thirty_3d","five_oclock_3d","flying_saucer_3d","fog_3d","foggy_3d","fountain_3d","four-thirty_3d","four_oclock_3d","fuel_pump_3d","full_moon_3d","full_moon_face_3d","globe_showing_americas_3d","globe_showing_asia-australia_3d","globe_showing_europe-africa_3d","globe_with_meridians_3d","glowing_star_3d","helicopter_3d","high-speed_train_3d","high_voltage_3d","hindu_temple_3d","horizontal_traffic_light_3d","hospital_3d","hot_springs_3d","hotel_3d","hourglass_done_3d","hourglass_not_done_3d","house_3d","house_with_garden_3d","houses_3d","hut_3d","japanese_castle_3d","japanese_post_office_3d","kaaba_3d","kick_scooter_3d","last_quarter_moon_3d","last_quarter_moon_face_3d","light_rail_3d","locomotive_3d","love_hotel_3d","luggage_3d","mantelpiece_clock_3d","manual_wheelchair_3d","map_of_japan_3d","metro_3d","milky_way_3d","minibus_3d","monorail_3d","mosque_3d","motor_boat_3d","motor_scooter_3d","motorcycle_3d","motorized_wheelchair_3d","motorway_3d","mount_fuji_3d","mountain_3d","mountain_cableway_3d","mountain_railway_3d","national_park_3d","new_moon_3d","new_moon_face_3d","night_with_stars_3d","nine-thirty_3d","nine_oclock_3d","office_building_3d","oil_drum_3d","oncoming_automobile_3d","oncoming_bus_3d","oncoming_police_car_3d","oncoming_taxi_3d","one-thirty_3d","one_oclock_3d","parachute_3d","passenger_ship_3d","pickup_truck_3d","playground_slide_3d","police_car_3d","police_car_light_3d","post_office_3d","racing_car_3d","railway_car_3d","railway_track_3d","rainbow_3d","ring_buoy_3d","ringed_planet_3d","rock_3d","rocket_3d","roller_coaster_3d","roller_skate_3d","sailboat_3d","satellite_3d","school_3d","seat_3d","seven-thirty_3d","seven_oclock_3d","shinto_shrine_3d","ship_3d","shooting_star_3d","six-thirty_3d","six_oclock_3d","skateboard_3d","small_airplane_3d","snow-capped_mountain_3d","snowflake_3d","snowman_3d","snowman_without_snow_3d","speedboat_3d","sport_utility_vehicle_3d","stadium_3d","star_3d","station_3d","statue_of_liberty_3d","stop_sign_3d","stopwatch_3d","sun_3d","sun_behind_cloud_3d","sun_behind_large_cloud_3d","sun_behind_rain_cloud_3d","sun_behind_small_cloud_3d","sun_with_face_3d","sunrise_3d","sunrise_over_mountains_3d","sunset_3d","suspension_railway_3d","synagogue_3d","taxi_3d","ten-thirty_3d","ten_oclock_3d","tent_3d","thermometer_3d","three-thirty_3d","three_oclock_3d","timer_clock_3d","tokyo_tower_3d","tornado_3d","tractor_3d","train_3d","tram_3d","tram_car_3d","trolleybus_3d","twelve-thirty_3d","twelve_oclock_3d","two-thirty_3d","two_oclock_3d","umbrella_3d","umbrella_on_ground_3d","umbrella_with_rain_drops_3d","vertical_traffic_light_3d","volcano_3d","waning_crescent_moon_3d","waning_gibbous_moon_3d","watch_3d","water_wave_3d","waxing_crescent_moon_3d","waxing_gibbous_moon_3d","wedding_3d","wheel_3d","wind_face_3d","wood_3d","world_map_3d"]};
+
+window.addEventListener('DOMContentLoaded', init);
+
+function init() {
+  buildSidebar();
+  renderAll();
+  document.getElementById('search').addEventListener('input', onSearch);
+}
+
+// ── Sidebar ───────────────────────────────────────────────────────────────────
+function buildSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const total = Object.values(emojiData).reduce((a, v) => a + v.length, 0);
+
+  let html = `<div class="sidebar-label">Categories</div>`;
+  html += catBtn('All', total, true);
+  for (const [cat, emojis] of Object.entries(emojiData)) {
+    html += catBtn(cat, emojis.length, false);
+  }
+  sidebar.innerHTML = html;
+
+  sidebar.querySelectorAll('.cat-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentCategory = btn.dataset.cat;
+      document.getElementById('search').value = '';
+      sidebar.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderAll();
+    });
+  });
+
+  document.getElementById('total-badge').textContent = `${total.toLocaleString()} emojis`;
+}
+
+function catBtn(name, count, active) {
+  return `<button class="cat-btn${active ? ' active' : ''}" data-cat="${name}">
+    <span class="cat-name">${name}</span>
+    <span class="cat-count">${count}</span>
+  </button>`;
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderAll(filter = '') {
+  const main = document.getElementById('main');
+  const categories = currentCategory === 'All'
+    ? Object.keys(emojiData)
+    : [currentCategory];
+
+  let html = '';
+  let visibleCount = 0;
+
+  for (const cat of categories) {
+    const emojis = (emojiData[cat] || []).filter(name =>
+      !filter || name.toLowerCase().includes(filter)
+    );
+    if (!emojis.length) continue;
+    visibleCount += emojis.length;
+
+    html += `<div class="category-block" id="cat-${cat}">
+      <div class="section-title">${formatCatName(cat)} <span class="pill">${emojis.length}</span></div>
+      <div class="emoji-grid">`;
+
+    for (const name of emojis) {
+      const src = `${EMOJI_BASE}/${cat}/${name}.png`;
+      const copyVal = `${cat}/${name}`;
+      const label = name.replace(/_3d$/, '').replace(/_/g, ' ');
+      html += `<div class="emoji-item" data-copy="${copyVal}" title="${copyVal}">
+        <img src="${src}" alt="${name}" loading="lazy" />
+        <div class="emoji-label">${label}</div>
+      </div>`;
+    }
+
+    html += `</div></div>`;
+  }
+
+  if (!visibleCount) {
+    html = `<div class="empty">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <p>No emojis found for "<strong>${filter}</strong>"</p>
+    </div>`;
+  }
+
+  main.innerHTML = html;
+
+  // attach click handlers
+  main.querySelectorAll('.emoji-item').forEach(item => {
+    item.addEventListener('click', () => copyToClipboard(item));
+  });
+
+  document.getElementById('total-badge').textContent =
+    `${visibleCount.toLocaleString()} emojis`;
+}
+
+// ── Search ────────────────────────────────────────────────────────────────────
+let searchTimer;
+function onSearch(e) {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    const q = e.target.value.trim().toLowerCase();
+    // reset category filter when searching
+    currentCategory = 'All';
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector('.cat-btn[data-cat="All"]').classList.add('active');
+    renderAll(q);
+  }, 180);
+}
+
+// ── Copy ──────────────────────────────────────────────────────────────────────
+function copyToClipboard(item) {
+  const text = item.dataset.copy;
+  navigator.clipboard.writeText(text).then(() => {
+    item.classList.add('copied');
+    setTimeout(() => item.classList.remove('copied'), 700);
+    showToast(text);
+  }).catch(() => {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    showToast(text);
+  });
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(text) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toast-text').textContent = text;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function formatCatName(cat) {
+  return cat.replace(/([A-Z])/g, ' $1').trim();
+}
+</script>
+</body>
+</html>
